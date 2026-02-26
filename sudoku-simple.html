@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数独闯关游戏</title>
+  <style>
+    /* 全局样式 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+        'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+        sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background-color: #f5f5f5;
+      color: #333;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    /* 应用容器 */
+    .app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    /* 标题 */
+    h1 {
+      font-size: 2.5rem;
+      color: #2c3e50;
+      margin-bottom: 1rem;
+    }
+
+    /* 游戏控制区域 */
+    .game-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .difficulty-selector {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.1rem;
+    }
+
+    .difficulty-select {
+      padding: 0.5rem 1rem;
+      font-size: 1rem;
+      border: 2px solid #3498db;
+      border-radius: 4px;
+      background-color: white;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .difficulty-select:hover {
+      border-color: #2980b9;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .control-buttons {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .control-button {
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: 500;
+    }
+
+    .control-button.restart {
+      background-color: #e74c3c;
+      color: white;
+    }
+
+    .control-button.hint {
+      background-color: #f39c12;
+      color: white;
+    }
+
+    .control-button.check {
+      background-color: #27ae60;
+      color: white;
+    }
+
+    .control-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .control-button:active {
+      transform: translateY(0);
+    }
+
+    .completion-message {
+      font-size: 1.2rem;
+      color: #27ae60;
+      font-weight: bold;
+      margin-top: 1rem;
+    }
+
+    /* 数独棋盘 */
+    .sudoku-board {
+      display: inline-block;
+      border: 3px solid #2c3e50;
+      padding: 10px;
+      background-color: white;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      border-radius: 8px;
+      margin: 1rem 0;
+    }
+
+    .sudoku-row {
+      display: flex;
+    }
+
+    .sudoku-cell {
+      width: 45px;
+      height: 45px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #ddd;
+      font-size: 1.2rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .sudoku-cell.box-border {
+      border-right: 2px solid #2c3e50;
+      border-bottom: 2px solid #2c3e50;
+    }
+
+    .sudoku-cell.selected {
+      background-color: #e3f2fd;
+      border: 2px solid #3498db;
+    }
+
+    .sudoku-cell.error {
+      background-color: #ffebee;
+      color: #e74c3c;
+    }
+
+    .sudoku-cell.given {
+      background-color: #f8f9fa;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+
+    .sudoku-cell.user-input {
+      color: #3498db;
+    }
+
+    .sudoku-cell:hover {
+      background-color: #f0f8ff;
+    }
+
+    /* 游戏信息 */
+    .game-info {
+      max-width: 600px;
+      margin-top: 1rem;
+      padding: 1rem;
+      background-color: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .game-info p {
+      margin: 0.5rem 0;
+      font-size: 0.9rem;
+      color: #666;
+    }
+
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+      body {
+        padding: 1rem;
+      }
+      
+      h1 {
+        font-size: 2rem;
+      }
+      
+      .sudoku-cell {
+        width: 35px;
+        height: 35px;
+        font-size: 1rem;
+      }
+      
+      .control-buttons {
+        flex-direction: column;
+        align-items: center;
+      }
+      
+      .control-button {
+        width: 200px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .sudoku-cell {
+        width: 30px;
+        height: 30px;
+        font-size: 0.9rem;
+      }
+      
+      .game-controls {
+        gap: 0.5rem;
+      }
+      
+      .difficulty-selector {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>数独闯关游戏</h1>
+    
+    <div class="game-controls">
+      <div class="difficulty-selector">
+        <label>难度：</label>
+        <select id="difficulty" class="difficulty-select">
+          <option value="easy">简单</option>
+          <option value="medium">中等</option>
+          <option value="hard">困难</option>
+          <option value="hell">地狱</option>
+        </select>
+      </div>
+      
+      <div class="control-buttons">
+        <button id="restart" class="control-button restart">重新开始</button>
+        <button id="hint" class="control-button hint">提示</button>
+        <button id="check" class="control-button check">检查答案</button>
+      </div>
+      
+      <div id="completion-message" class="completion-message" style="display: none;">
+        🎉 恭喜完成数独！
+      </div>
+    </div>
+    
+    <div id="sudoku-board" class="sudoku-board"></div>
+    
+    <div class="game-info">
+      <p>使用鼠标点击单元格，然后输入数字 1-9</p>
+      <p>使用方向键可以在单元格之间移动</p>
+      <p>按退格键或删除键清除单元格</p>
+    </div>
+  </div>
+  
+  <script>
+    // 数独游戏核心逻辑
+    const DIFFICULTY_LEVELS = {
+      easy: 40,    // 简单：挖空40个
+      medium: 50,  // 中等：挖空50个
+      hard: 60,    // 困难：挖空60个
+      hell: 65     // 地狱：挖空65个
+    };
+
+    let board = [];
+    let originalBoard = [];
+    let solution = [];
+    let selectedCell = null;
+    let isCompleted = false;
+
+    // 生成完整的数独解
+    function generateCompleteBoard() {
+      const newBoard = Array(9).fill(null).map(() => Array(9).fill(null));
+      solveBoard(newBoard);
+      return newBoard;
+    }
+
+    // 回溯法解数独
+    function solveBoard(newBoard) {
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          if (newBoard[row][col] === null) {
+            const numbers = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            for (const num of numbers) {
+              if (isValidMove(newBoard, row, col, num)) {
+                newBoard[row][col] = num;
+                if (solveBoard(newBoard)) {
+                  return true;
+                }
+                newBoard[row][col] = null;
+              }
+            }
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    // 检查移动是否有效
+    function isValidMove(newBoard, row, col, num) {
+      // 检查行
+      for (let c = 0; c < 9; c++) {
+        if (newBoard[row][c] === num) {
+          return false;
+        }
+      }
+      
+      // 检查列
+      for (let r = 0; r < 9; r++) {
+        if (newBoard[r][col] === num) {
+          return false;
+        }
+      }
+      
+      // 检查3x3宫格
+      const boxRow = Math.floor(row / 3) * 3;
+      const boxCol = Math.floor(col / 3) * 3;
+      for (let r = boxRow; r < boxRow + 3; r++) {
+        for (let c = boxCol; c < boxCol + 3; c++) {
+          if (newBoard[r][c] === num) {
+            return false;
+          }
+        }
+      }
+      
+      return true;
+    }
+
+    // 打乱数组
+    function shuffleArray(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+
+    // 根据难度生成数独棋盘
+    function generateBoard(difficulty) {
+      const newSolution = generateCompleteBoard();
+      const newBoard = JSON.parse(JSON.stringify(newSolution));
+      
+      // 挖空
+      const cellsToRemove = DIFFICULTY_LEVELS[difficulty];
+      let removed = 0;
+      
+      while (removed < cellsToRemove) {
+        const row = Math.floor(Math.random() * 9);
+        const col = Math.floor(Math.random() * 9);
+        if (newBoard[row][col] !== null) {
+          newBoard[row][col] = null;
+          removed++;
+        }
+      }
+      
+      return { board: newBoard, solution: newSolution };
+    }
+
+    // 验证数独解是否正确
+    function validateBoard(newBoard) {
+      // 检查每行
+      for (let row = 0; row < 9; row++) {
+        const nums = newBoard[row].filter((num) => num !== null);
+        if (new Set(nums).size !== 9) {
+          return false;
+        }
+      }
+      
+      // 检查每列
+      for (let col = 0; col < 9; col++) {
+        const nums = [];
+        for (let row = 0; row < 9; row++) {
+          const cell = newBoard[row][col];
+          if (cell !== null) {
+            nums.push(cell);
+          }
+        }
+        if (new Set(nums).size !== 9) {
+          return false;
+        }
+      }
+      
+      // 检查每个3x3宫格
+      for (let boxRow = 0; boxRow < 3; boxRow++) {
+        for (let boxCol = 0; boxCol < 3; boxCol++) {
+          const nums = [];
+          for (let row = boxRow * 3; row < boxRow * 3 + 3; row++) {
+            for (let col = boxCol * 3; col < boxCol * 3 + 3; col++) {
+              const cell = newBoard[row][col];
+              if (cell !== null) {
+                nums.push(cell);
+              }
+            }
+          }
+          if (new Set(nums).size !== 9) {
+            return false;
+          }
+        }
+      }
+      
+      return true;
+    }
+
+    // 检查单元格是否在3x3宫格的边界
+    function isBoxBorder(row, col) {
+      return (
+        (row + 1) % 3 === 0 && row < 8 ||
+        (col + 1) % 3 === 0 && col < 8
+      );
+    }
+
+    // 渲染数独棋盘
+    function renderBoard() {
+      const boardElement = document.getElementById('sudoku-board');
+      boardElement.innerHTML = '';
+      
+      for (let row = 0; row < 9; row++) {
+        const rowElement = document.createElement('div');
+        rowElement.className = 'sudoku-row';
+        
+        for (let col = 0; col < 9; col++) {
+          const cellElement = document.createElement('div');
+          cellElement.className = 'sudoku-cell';
+          
+          if (isBoxBorder(row, col)) {
+            cellElement.classList.add('box-border');
+          }
+          
+          if (originalBoard[row][col] === board[row][col] && originalBoard[row][col] !== null) {
+            cellElement.classList.add('given');
+          } else if (board[row][col] !== null) {
+            cellElement.classList.add('user-input');
+          }
+          
+          if (selectedCell && selectedCell.row === row && selectedCell.col === col) {
+            cellElement.classList.add('selected');
+          }
+          
+          if (hasError(row, col)) {
+            cellElement.classList.add('error');
+          }
+          
+          cellElement.textContent = board[row][col] !== null ? board[row][col] : '';
+          cellElement.dataset.row = row;
+          cellElement.dataset.col = col;
+          
+          cellElement.addEventListener('click', () => {
+            selectedCell = { row, col };
+            renderBoard();
+          });
+          
+          rowElement.appendChild(cellElement);
+        }
+        
+        boardElement.appendChild(rowElement);
+      }
+    }
+
+    // 检查单元格是否有错误
+    function hasError(row, col) {
+      if (board[row][col] === null) return false;
+      
+      const value = board[row][col];
+      
+      // 检查行
+      for (let c = 0; c < 9; c++) {
+        if (c !== col && board[row][c] === value) {
+          return true;
+        }
+      }
+      
+      // 检查列
+      for (let r = 0; r < 9; r++) {
+        if (r !== row && board[r][col] === value) {
+          return true;
+        }
+      }
+      
+      // 检查3x3宫格
+      const boxRow = Math.floor(row / 3) * 3;
+      const boxCol = Math.floor(col / 3) * 3;
+      for (let r = boxRow; r < boxRow + 3; r++) {
+        for (let c = boxCol; c < boxCol + 3; c++) {
+          if ((r !== row || c !== col) && board[r][c] === value) {
+            return true;
+          }
+        }
+      }
+      
+      return false;
+    }
+
+    // 更新错误状态
+    function updateErrors() {
+      renderBoard();
+    }
+
+    // 处理单元格值变化
+    function handleCellChange(row, col, value) {
+      board[row][col] = value;
+      updateErrors();
+      
+      // 检查是否完成
+      const isBoardFull = board.every(row => row.every(cell => cell !== null));
+      if (isBoardFull && validateBoard(board)) {
+        isCompleted = true;
+        document.getElementById('completion-message').style.display = 'block';
+      } else {
+        isCompleted = false;
+        document.getElementById('completion-message').style.display = 'none';
+      }
+    }
+
+    // 生成新的数独棋盘
+    function generateNewBoard() {
+      const difficulty = document.getElementById('difficulty').value;
+      const result = generateBoard(difficulty);
+      board = result.board;
+      originalBoard = JSON.parse(JSON.stringify(result.board));
+      solution = result.solution;
+      selectedCell = null;
+      isCompleted = false;
+      document.getElementById('completion-message').style.display = 'none';
+      renderBoard();
+    }
+
+    // 提示功能
+    function handleHint() {
+      // 找到第一个空单元格并填充正确答案
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          if (board[row][col] === null) {
+            handleCellChange(row, col, solution[row][col]);
+            return;
+          }
+        }
+      }
+    }
+
+    // 检查答案
+    function handleCheck() {
+      if (validateBoard(board)) {
+        const isBoardFull = board.every(row => row.every(cell => cell !== null));
+        if (isBoardFull) {
+          isCompleted = true;
+          document.getElementById('completion-message').style.display = 'block';
+        } else {
+          alert('部分答案正确，继续加油！');
+        }
+      } else {
+        alert('答案有误，请检查！');
+      }
+    }
+
+    // 初始化事件监听
+    function initEventListeners() {
+      document.getElementById('restart').addEventListener('click', generateNewBoard);
+      document.getElementById('hint').addEventListener('click', handleHint);
+      document.getElementById('check').addEventListener('click', handleCheck);
+      document.getElementById('difficulty').addEventListener('change', generateNewBoard);
+      
+      document.addEventListener('keydown', (e) => {
+        if (!selectedCell) return;
+        
+        const { row, col } = selectedCell;
+        const key = e.key;
+        
+        // 处理数字输入
+        if (key >= '1' && key <= '9') {
+          const value = parseInt(key);
+          handleCellChange(row, col, value);
+        } 
+        // 处理退格和删除
+        else if (key === 'Backspace' || key === 'Delete') {
+          handleCellChange(row, col, null);
+        }
+        // 处理方向键
+        else if (key === 'ArrowUp' && row > 0) {
+          selectedCell = { row: row - 1, col };
+          renderBoard();
+        } else if (key === 'ArrowDown' && row < 8) {
+          selectedCell = { row: row + 1, col };
+          renderBoard();
+        } else if (key === 'ArrowLeft' && col > 0) {
+          selectedCell = { row, col: col - 1 };
+          renderBoard();
+        } else if (key === 'ArrowRight' && col < 8) {
+          selectedCell = { row, col: col + 1 };
+          renderBoard();
+        }
+      });
+    }
+
+    // 初始化游戏
+    function initGame() {
+      initEventListeners();
+      generateNewBoard();
+    }
+
+    // 页面加载完成后初始化游戏
+    document.addEventListener('DOMContentLoaded', initGame);
+  </script>
+</body>
+</html>
